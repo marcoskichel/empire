@@ -70,7 +70,7 @@ For the current bottom PR, honor the repo's allowed merge methods (`gh repo view
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/shipit.sh" <pr> squash
 ```
 
-It waits for checks to register after a push, waits for every check (not only required ones), refuses to merge on any failure, then merges through GitHub's async merge API with `bypass_rules` — the only API GitHub accepts for PRs in a native stack, and it skips merge queues. Run it in the background and watch its output; CI can take minutes. It does not delete the head branch: if `gh api repos/{owner}/{repo} --jq .delete_branch_on_merge` is `false`, run `git push origin --delete <headRefName>` so GitHub retargets the child.
+It waits for checks to register after a push, waits for every check (not only required ones), refuses to merge on any failure, then merges through GitHub's async merge API with `bypass_rules` — the only API GitHub accepts for PRs in a native stack, and it skips merge queues. If GitHub refuses the merge (e.g. the user can't bypass the review rule), the script exits non-zero with GitHub's reason: stop the loop and report it. Run it in the background and watch its output; CI can take minutes. It does not delete the head branch: if `gh api repos/{owner}/{repo} --jq .delete_branch_on_merge` is `false`, run `git push origin --delete <headRefName>` so GitHub retargets the child.
 
 **Normal merge** — wait for CI, then merge and delete the branch:
 

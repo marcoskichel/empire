@@ -121,7 +121,7 @@ If branch protection blocks the merge (missing required approvals, etc.), report
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/shipit.sh" <pr> squash   # or merge / rebase
 ```
 
-It waits for every check (not only required ones), refuses to merge on any failure, then merges through GitHub's async merge API with `bypass_rules`. Use it instead of `gh pr merge --admin`: that merges without waiting for CI, rejects `--delete-branch` on merge-queue repos, and GitHub rejects it outright for stacked PRs. Run it in the background and watch its output when CI is long. A stacked PR merged this way also merges every open PR below it.
+It waits for every check (not only required ones), refuses to merge on any failure, then merges through GitHub's async merge API with `bypass_rules`. If GitHub refuses the merge (e.g. the user can't bypass the review rule), the script exits non-zero with GitHub's reason: report it. Use it instead of `gh pr merge --admin`: that merges without waiting for CI, rejects `--delete-branch` on merge-queue repos, and GitHub rejects it outright for stacked PRs. Run it in the background and watch its output when CI is long. A stacked PR merged this way also merges every open PR below it.
 
 The script does not delete the head branch. If `gh api repos/{owner}/{repo} --jq .delete_branch_on_merge` is `false`, delete it: `git push origin --delete <headRefName>`.
 

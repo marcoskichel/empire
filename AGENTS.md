@@ -13,7 +13,7 @@ This file provides guidance for AI agents working with code in this repository.
 
 - `.claude-plugin/marketplace.json` — marketplace manifest. Each `plugins[]` entry points to one of the `plugins/empire-*` dirs.
 - `plugins/empire-meta/.claude-plugin/plugin.json` — meta plugin (`name: "empire"`). Empty skills dir. Uses `dependencies` field to auto-install the sub-plugins.
-- `plugins/empire-git/` — git workflow skills (`worktree-*`, `pr-description`, `pr-merge`) + bash `scripts/`.
+- `plugins/empire-git/` — git workflow skills (`worktree-*`, `pr-*`, `activity-report`) + bash `scripts/` (`*.test.sh` = manual self-tests).
 - `plugins/empire-dev/` — code `team-review` skill, `address-review` skill (driven by `workflows/address-review.js`), pre-implementation engineering skills (`shape`, `weigh`, `slice`), plus 12 bundled dev subagents (code review, paradigms, domain experts).
 - `plugins/empire-research/` — `explore` (open-ended), `compare` (closed), and `dissect` (claim investigation) research skills + `workflows/*.js` orchestration scripts, with `research-analyst` as bundled fallback subagent.
 - `plugins/empire-product/` — product skills (`pitch`, `vet`, `recon`, `mint`, `distill`, `probe`), plus three bundled subagents (`project-idea-validator`, `competitive-analyst`, `market-researcher`).
