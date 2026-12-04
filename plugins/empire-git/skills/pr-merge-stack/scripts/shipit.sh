@@ -8,7 +8,8 @@
 # Waits for all checks (not only required ones: an aggregate gate job may not
 # exist yet while its dependencies run), aborts on any failure, then merges via
 # the async merge API with bypass_rules. That API is the only one GitHub accepts
-# for stacked PRs, and direct_merge skips any merge queue. Exits 0 once merged.
+# for stacked PRs, and direct_merge skips any merge queue. Polls the merge request
+# and exits 0 once merged, or prints GitHub's reason when it fails.
 
 set -euo pipefail
 
@@ -40,17 +41,26 @@ gh pr checks "$PR" --watch --fail-fast --interval 15 >/dev/null || die "CI faile
 
 SHA="$(gh pr view "$PR" --json headRefOid --jq .headRefOid)"
 info "CI green; merging #$PR ($METHOD) at $SHA"
-gh api -X PUT "repos/{owner}/{repo}/pulls/$PR/merge-async" \
+FIELDS='[.status, (.details.uuid // ""), (.details.message // "")] | join("|")'
+RESULT="$(gh api -X PUT "repos/{owner}/{repo}/pulls/$PR/merge-async" \
   -f merge_method="$METHOD" \
   -f merge_action=direct_merge \
   -f sha="$SHA" \
-  -F bypass_rules=true >/dev/null
+  -F bypass_rules=true \
+  --jq "$FIELDS")" || die "GitHub refused to merge #$PR (error above)"
+IFS='|' read -r STATUS UUID MESSAGE <<<"$RESULT"
 
 for _ in $(seq 60); do
-  [[ "$(gh pr view "$PR" --json state --jq .state)" == "MERGED" ]] && {
-    info "#$PR merged"
-    exit 0
-  }
+  [[ "$STATUS" == "pending" ]] || break
   sleep 5
+  RESULT="$(gh api "repos/{owner}/{repo}/pulls/$PR/merge-async/$UUID" --jq "$FIELDS")"
+  IFS='|' read -r STATUS _ MESSAGE <<<"$RESULT"
 done
-die "#$PR not merged after 5 minutes — check the PR page"
+
+case "$STATUS" in
+  merged) info "#$PR merged" ;;
+  enqueued) info "#$PR added to the merge queue: $MESSAGE" ;;
+  failed) die "merge of #$PR failed: $MESSAGE" ;;
+  pending) die "#$PR still merging after 5 minutes — check the PR page" ;;
+  *) die "unexpected merge status '$STATUS' for #$PR: $MESSAGE" ;;
+esac
