@@ -6,9 +6,11 @@ description: >
   Verifies CI is green (investigates and attempts a fix when red), rebases and
   resolves conflicts when the branch is behind, triages unresolved review
   threads intelligently (resolve, fix, or ask — never blindly block), then
-  merges and deletes the branch. Fast-forwards the local base checkout (e.g.
+  merges and deletes the branch. With admin authorization, waits for CI and
+  merges bypassing review rules via the bundled shipit script (handles merge
+  queues and stacked PRs). Fast-forwards the local base checkout (e.g.
   updates `master`) when it is checked out.
-compatibility: Requires the gh CLI, git, and network access to GitHub.
+compatibility: Requires the gh CLI, git, and network access to GitHub. The bundled shipit script ships with the skill.
 model: sonnet
 allowed-tools: Bash Read Glob Grep
 argument-hint: "[--pr <number>] [--squash|--merge|--rebase] [--admin]"
@@ -105,13 +107,23 @@ gh repo view --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed
 - Honor an explicit `--squash` / `--merge` / `--rebase` from the user.
 - Otherwise default to squash when allowed, then merge commit, then rebase.
 
-Merge and delete the now-orphaned head branch:
+**Without bypass** — merge and delete the now-orphaned head branch:
 
 ```bash
 gh pr merge <pr> --squash --delete-branch
 ```
 
-If branch protection blocks the merge (missing required approvals, etc.), report exactly what's missing. Use `--admin` only if the user explicitly authorized bypassing.
+If branch protection blocks the merge (missing required approvals, etc.), report exactly what's missing.
+
+**With bypass** — only when the user explicitly authorized it (`--admin`, "skip reviews", "bypass rules"). Run the bundled `shipit.sh` script. On Claude Code it is at `${CLAUDE_PLUGIN_ROOT}/scripts/shipit.sh`; on other agents it is `scripts/shipit.sh` inside this skill's directory.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/shipit.sh" <pr> squash   # or merge / rebase
+```
+
+It waits for every check (not only required ones), refuses to merge on any failure, then merges through GitHub's async merge API with `bypass_rules`. Use it instead of `gh pr merge --admin`: that merges without waiting for CI, rejects `--delete-branch` on merge-queue repos, and GitHub rejects it outright for stacked PRs. Run it in the background and watch its output when CI is long. A stacked PR merged this way also merges every open PR below it.
+
+The script does not delete the head branch. If `gh api repos/{owner}/{repo} --jq .delete_branch_on_merge` is `false`, delete it: `git push origin --delete <headRefName>`.
 
 ## Step 6 — Update the local base checkout
 

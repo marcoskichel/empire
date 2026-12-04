@@ -226,7 +226,7 @@ flowchart LR
 
 ### `pr-merge`
 
-Gates then merges a single PR. Verifies CI is green (investigates and attempts a fix when red), rebases and resolves conflicts when the branch is behind, triages unresolved review threads intelligently (resolve, fix, or ask — never blind-blocks), then merges and deletes the head branch. Fast-forwards the local base checkout (e.g. updates `master`) when it's checked out in a worktree.
+Gates then merges a single PR. Verifies CI is green (investigates and attempts a fix when red), rebases and resolves conflicts when the branch is behind, triages unresolved review threads intelligently (resolve, fix, or ask — never blind-blocks), then merges and deletes the head branch. With `--admin`, the bundled `shipit.sh` waits for every CI check and merges bypassing review rules (works with merge queues and stacked PRs). Fast-forwards the local base checkout (e.g. updates `master`) when it's checked out in a worktree.
 
 **Triggers:** "merge this PR", "merge the PR", "land this", "ship this PR", "merge when green".
 
@@ -242,7 +242,7 @@ flowchart LR
 
 ### `pr-merge-stack`
 
-Merges a stack of dependent PRs bottom-up. Infers the stack from conversation (asks when it can't), offers admin merge once up front (skips review requirements — CI stays a hard gate), then loops: wait for green CI, squash-merge, pull the base, `rebase --onto` the next PR (never plain-rebase after a squash merge), force-with-lease push, repeat until the stack is empty.
+Merges a stack of dependent PRs bottom-up. Infers the stack from conversation (asks when it can't), offers admin merge once up front (skips review requirements — CI stays a hard gate), then loops: wait for green CI, squash-merge (via the bundled `shipit.sh` in admin mode), pull the base, `rebase --onto` the next PR (never plain-rebase after a squash merge), force-with-lease push, repeat until the stack is empty.
 
 **Triggers:** "merge the stack", "merge pr stack", "land the stack", "merge all these PRs", "merge the chain", "ship the whole stack".
 
