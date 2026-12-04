@@ -8,7 +8,7 @@ description: >
   "ship the whole stack", or names several stacked PRs to merge in order.
   Infers the stack from conversation; asks when it can't. Offers admin merge
   (skip review requirements) up front — CI must still pass either way.
-compatibility: Requires the gh CLI, git, and network access to GitHub.
+compatibility: Requires the gh CLI, git, and network access to GitHub. The bundled shipit script ships with the skill.
 model: sonnet
 allowed-tools: Bash Read Glob Grep
 argument-hint: "[pr numbers or branches, bottom to top] [--admin]"
@@ -62,24 +62,26 @@ Remember the answer for the whole stack; don't re-ask per PR.
 
 ## Step 3 — Merge the bottom PR
 
-For the current bottom PR:
+For the current bottom PR, honor the repo's allowed merge methods (`gh repo view --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`); prefer squash.
 
-1. **Wait for CI:**
+**Admin merge (authorized in Step 2)** — run the bundled `shipit.sh` script. On Claude Code it is at `${CLAUDE_PLUGIN_ROOT}/scripts/shipit.sh`; on other agents it is `scripts/shipit.sh` inside this skill's directory.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/shipit.sh" <pr> squash
+```
+
+It waits for checks to register after a push, waits for every check (not only required ones), refuses to merge on any failure, then merges through GitHub's async merge API with `bypass_rules` — the only API GitHub accepts for PRs in a native stack, and it skips merge queues. Run it in the background and watch its output; CI can take minutes. It does not delete the head branch: if `gh api repos/{owner}/{repo} --jq .delete_branch_on_merge` is `false`, run `git push origin --delete <headRefName>` so GitHub retargets the child.
+
+**Normal merge** — wait for CI, then merge and delete the branch:
 
 ```bash
 gh pr checks <pr> --watch
+gh pr merge <pr> --squash --delete-branch
 ```
 
-- Green → continue.
-- Red → stop the loop. Investigate and fix (the `pr-merge` skill's CI gate applies), or report to the user. Never merge red, never skip to the next PR — the stack above depends on this one.
+Either way:
 
-2. **Merge and delete the branch:**
-
-```bash
-gh pr merge <pr> --squash --delete-branch  # add --admin only if authorized in Step 2
-```
-
-Honor the repo's allowed merge methods (`gh repo view --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`); prefer squash.
+- Red CI → stop the loop. Investigate and fix (the `pr-merge` skill's CI gate applies), or report to the user. Never merge red, never skip to the next PR — the stack above depends on this one.
 
 ## Step 4 — Pull base and rebase the next PR
 
@@ -106,7 +108,7 @@ If more PRs sit above, one command restacks them all: rebase from the topmost br
 
 Resolve conflicts by understanding both sides, never by blindly taking one. If a conflict is non-trivial, stop and ask the user.
 
-4. **Loop.** The rebased PR is the new bottom → back to Step 3. The `--force-with-lease` push restarts its CI; `--watch` in Step 3 covers the wait.
+4. **Loop.** The rebased PR is the new bottom → back to Step 3. The `--force-with-lease` push restarts its CI; Step 3's CI wait covers it.
 
 ## Step 5 — Report
 

@@ -82,6 +82,8 @@ SCRIPT_BUNDLES=(
   "plugins/empire-git/scripts/worktree-registry.sh::plugins/empire-git/skills/worktree-cleanup/scripts"
   "plugins/empire-git/scripts/worktree-registry.sh::plugins/empire-git/skills/worktree-merge/scripts"
   "plugins/empire-git/scripts/activity-report.sh::plugins/empire-git/skills/activity-report/scripts"
+  "plugins/empire-git/scripts/shipit.sh::plugins/empire-git/skills/pr-merge/scripts"
+  "plugins/empire-git/scripts/shipit.sh::plugins/empire-git/skills/pr-merge-stack/scripts"
 )
 
 MIRROR_DIR=".agents/skills"
